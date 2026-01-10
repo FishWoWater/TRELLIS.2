@@ -53,7 +53,7 @@ class ImageTo3DRequest(BaseModel):
     seed: int = Field(default=42, description="Random seed for generation")
     randomize_seed: bool = Field(default=False, description="Randomize seed")
     preprocess_image: bool = Field(default=True, description="Preprocess image (remove background)")
-    generate_video: bool = Field(default=True, description="Generate rendered video")
+    generate_video: bool = Field(default=False, description="Generate rendered video")
     generate_model: bool = Field(default=True, description="Generate GLB model")
     pipeline_type: str = Field(
         default="512", 
@@ -203,7 +203,7 @@ async def image_to_3d(
     seed: int = Form(42),
     randomize_seed: bool = Form(False),
     preprocess_image: bool = Form(True),
-    generate_video: bool = Form(True),
+    generate_video: bool = Form(False),
     generate_model: bool = Form(True),
     pipeline_type: str = Form("512"),
     sparse_structure_steps: int = Form(12),
@@ -441,7 +441,7 @@ async def text_to_3d(
     tex_slat_guidance_rescale: float = Form(0.0),
     tex_slat_rescale_t: float = Form(3.0),
     decimation_target: int = Form(1000000),
-    texture_size: int = Form(4096),
+    texture_size: int = Form(1024),
 ):
     """
     Generate 3D model from text prompt
