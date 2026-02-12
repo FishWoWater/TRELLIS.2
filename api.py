@@ -25,10 +25,49 @@ from trellis2.pipelines import Trellis2ImageTo3DPipeline
 from trellis2.utils import render_utils
 from trellis2.renderers import EnvMap
 import o_voxel
+from dotenv import load_dotenv
+
+REMESH = True
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+def _maybe_hf_login() -> None:
+    """Login to Hugging Face if a token is available."""
+    load_dotenv()
+    token = os.getenv("HUGGINGFACE_TOKEN")
+    if not token:
+        return
+    try:
+        from huggingface_hub import login
+        login(token=token, add_to_git_credential=False)
+        logger.info("Hugging Face login successful.")
+    except Exception as e:
+        logger.error("Hugging Face login failed: %s", str(e))
+        raise
+
+# Configuration from environment variables
+_ALLOWED_PIPELINE_TYPES = {"512", "1024", "1024_cascade", "1536_cascade"}
+_DEFAULT_PIPELINE_TYPE = os.getenv("TRELLIS2_DEFAULT_PIPELINE", "512")
+if _DEFAULT_PIPELINE_TYPE not in _ALLOWED_PIPELINE_TYPES:
+    logger.warning(
+        "Invalid TRELLIS2_DEFAULT_PIPELINE=%s, falling back to '512'",
+        _DEFAULT_PIPELINE_TYPE,
+    )
+    _DEFAULT_PIPELINE_TYPE = "512"
+
+_DEFAULT_PORT = 8001
+try:
+    _SERVER_PORT = int(os.getenv("TRELLIS2_API_PORT", str(_DEFAULT_PORT)))
+except ValueError:
+    logger.warning(
+        "Invalid TRELLIS2_API_PORT=%s, falling back to %d",
+        os.getenv("TRELLIS2_API_PORT"),
+        _DEFAULT_PORT,
+    )
+    _SERVER_PORT = _DEFAULT_PORT
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -56,9 +95,9 @@ class ImageTo3DRequest(BaseModel):
     generate_video: bool = Field(default=False, description="Generate rendered video")
     generate_model: bool = Field(default=True, description="Generate GLB model")
     pipeline_type: str = Field(
-        default="512", 
-        description="Pipeline type",
-        pattern="^(512|1024|1024_cascade|1536_cascade)$"
+        default=_DEFAULT_PIPELINE_TYPE,
+        description="Pipeline type (default via TRELLIS2_DEFAULT_PIPELINE env var)",
+        pattern="^(512|1024|1024_cascade|1536_cascade)$",
     )
     sparse_structure_steps: int = Field(default=12, ge=1, le=50)
     sparse_structure_guidance_strength: float = Field(default=7.5, ge=0.0, le=15.0)
@@ -100,6 +139,7 @@ async def startup_event():
     global pipeline, text_to_image_pipeline, envmap
     
     logger.info("Starting TRELLIS2 API server...")
+    _maybe_hf_login()
     logger.info("Loading TRELLIS2 pipeline...")
     
     try:
@@ -205,7 +245,7 @@ async def image_to_3d(
     preprocess_image: bool = Form(True),
     generate_video: bool = Form(False),
     generate_model: bool = Form(True),
-    pipeline_type: str = Form("512"),
+    pipeline_type: str = Form(_DEFAULT_PIPELINE_TYPE),
     sparse_structure_steps: int = Form(12),
     sparse_structure_guidance_strength: float = Form(7.5),
     sparse_structure_guidance_rescale: float = Form(0.7),
@@ -353,7 +393,7 @@ async def image_to_3d(
                 aabb=[[-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]],
                 decimation_target=decimation_target,
                 texture_size=texture_size,
-                remesh=True,
+                remesh=REMESH,
                 remesh_band=1,
                 remesh_project=0,
                 verbose=False
@@ -427,7 +467,7 @@ async def text_to_3d(
     preprocess_image: bool = Form(True),
     generate_video: bool = Form(True),
     generate_model: bool = Form(True),
-    pipeline_type: str = Form("512"),
+    pipeline_type: str = Form(_DEFAULT_PIPELINE_TYPE),
     sparse_structure_steps: int = Form(12),
     sparse_structure_guidance_strength: float = Form(7.5),
     sparse_structure_guidance_rescale: float = Form(0.7),
@@ -584,7 +624,7 @@ async def text_to_3d(
                 aabb=[[-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]],
                 decimation_target=decimation_target,
                 texture_size=texture_size,
-                remesh=True,
+                remesh=REMESH,
                 remesh_band=1,
                 remesh_project=0,
                 verbose=False
@@ -640,5 +680,4 @@ async def delete_job_outputs(job_id: str):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
-
+    uvicorn.run(app, host="0.0.0.0", port=_SERVER_PORT)

@@ -8,3 +8,8 @@
 __pycache__/
 
 Dockerfile
+
+outputs
+client_outputs
+service
+tmp

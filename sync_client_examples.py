@@ -14,7 +14,7 @@ from typing import Optional
 class TRELLIS2Client:
     """Client for interacting with TRELLIS2 API"""
     
-    def __init__(self, base_url: str = "http://localhost:8000"):
+    def __init__(self, base_url: str = "http://localhost:7861"):
         """
         Initialize the client
         
@@ -540,7 +540,11 @@ if __name__ == "__main__":
         # Uncomment to run other examples:
         # example_high_quality()
         # example_fast()
+        import time
+        tik = time.time()
         example_text_to_3d()
+        tok = time.time()
+        print("Finished in {}seconds".format(tok - tik))
         # example_batch()
         # example_error_handling()
     except Exception as e:

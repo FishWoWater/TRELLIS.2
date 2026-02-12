@@ -1,7 +1,16 @@
 # Use the official NVIDIA CUDA image as a base
 FROM nvidia/cuda:12.4.0-devel-ubuntu22.04
 
-ENV TORCH_CUDA_ARCH_LIST="6.0 6.1 7.0 7.5 8.0 8.6+PTX"
+# Setup proxy settings passed via build args
+ARG http_proxy
+ARG https_proxy
+ARG no_proxy
+ENV http_proxy=$http_proxy
+ENV https_proxy=$https_proxy
+ENV no_proxy=$no_proxy
+ENV TORCH_CUDA_ARCH_LIST="6.0 6.1 7.0 7.5 8.0 8.6 8.9+PTX"
+
+# Install TRELLIS.2 dependencies
 
 # Set the working directory
 WORKDIR /app
@@ -29,11 +38,14 @@ RUN pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.py
 RUN pip install imageio imageio-ffmpeg tqdm easydict opencv-python-headless ninja trimesh transformers gradio==6.0.1 tensorboard pandas lpips zstandard
 RUN pip install pillow-simd
 
+RUN git config --global http.version HTTP/1.1
 RUN pip install git+https://github.com/EasternJournalist/utils3d.git@9a4eb15e4021b67b12c460c7057d642626897ec8
 RUN pip install kornia timm
 
 # Copy assets and install flash-attention
-RUN pip install flash_attn==2.7.3
+RUN pip install setuptools==80.9.0
+RUN pip install psutil 
+RUN pip install flash_attn==2.7.3 --no-build-isolation
 
 # Install nvdiffrast
 RUN mkdir -p /app/tmp/extensions
@@ -60,6 +72,14 @@ COPY o-voxel /app/o-voxel
 RUN mkdir -p /app/tmp/extensions
 RUN cp -r /app/o-voxel /app/tmp/extensions/o-voxel
 RUN pip install /app/tmp/extensions/o-voxel --no-build-isolation --no-deps
+RUN pip install dotenv transformers==4.57.3
+
+ENV http_proxy=""
+ENV https_proxy=""
+ENV no_proxy=""
+ENV HTTP_PROXY=""
+ENV HTTPS_PROXY=""
+ENV NO_PROXY=""
 
 # Copy the rest of the application code
 COPY . .
