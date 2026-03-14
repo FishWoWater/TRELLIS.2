@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 def _maybe_hf_login() -> None:
     """Login to Hugging Face if a token is available."""
     load_dotenv()
-    token = os.getenv("HUGGINGFACE_TOKEN")
+    token = os.getenv("HF_TOKEN", None)
     if not token:
         return
     try:
